@@ -373,3 +373,50 @@ describe("Règle du fermeur (> 5 points = perdu d'office)", () => {
     expect(r.ranking.at(-1)).toBe(closer);
   });
 });
+
+describe("Fin de partie sur une carte à effet", () => {
+  /** Partie à 2 : J0 ferme, J1 joue le dernier tour avec la carte `rank` sur la pioche. */
+  function lastTurnWith(rank: Card["rank"]) {
+    const { g, ids, clock } = toFirstTurn(2);
+    const errors: unknown[] = [];
+    for (const id of ids)
+      g.subject.attach({
+        playerId: id,
+        onStateChanged: (gg) => { try { JSON.stringify(ViewProjector.project(gg, id)); } catch (e) { errors.push(e); } },
+        onFx: (fx) => { try { JSON.stringify(ViewProjector.projectFx(fx, id)); } catch (e) { errors.push(e); } },
+        onEvent: () => {},
+        onChat: () => {},
+      });
+    const closer = g.turn!.playerId;
+    g.execute(closer, cmd({ t: "close" }));
+    const last = g.turn!.playerId;
+    g.pile.push({ id: `test-${rank}`, rank, suit: "S" });
+    g.execute(last, cmd({ t: "draw", source: "pile" }));
+    g.execute(last, cmd({ t: "discard" }));
+    return { g, closer, last, clock, errors };
+  }
+
+  for (const rank of [1, 2, 8, 12] as const) {
+    it(`effet ${rank} résolu : la partie se termine avec un classement`, () => {
+      const { g, closer, last, errors } = lastTurnWith(rank);
+      if (g.pendingEffect) {
+        const target =
+          rank === 8 ? { kind: "swap", a: { playerId: last, slot: 0 }, b: { playerId: last, slot: 1 } }
+          : rank === 12 ? { kind: "slot", ref: { playerId: closer, slot: 0 } }
+          : { kind: "player", playerId: last };
+        g.execute(last, cmd({ t: "effect", target }));
+        if (g.pendingEffect) g.execute(last, cmd({ t: "skipEffect" }));
+      }
+      expect(g.state.phase).toBe("over");
+      expect(ViewProjector.project(g, last).ranking).toHaveLength(2);
+      expect(errors).toEqual([]);
+    });
+    it(`effet ${rank} expiré : la partie se termine aussi`, () => {
+      const { g, clock, errors } = lastTurnWith(rank);
+      clock.advance(g.actionMs + 10);
+      g.tick();
+      expect(g.state.phase).toBe("over");
+      expect(errors).toEqual([]);
+    });
+  }
+});

@@ -126,6 +126,15 @@ L'interface s'adapte aux téléphones et tablettes, sur Safari iOS 14+, Chrome e
 - **Invitation** : sur mobile, le bouton d'invitation ouvre la feuille de partage du téléphone (WhatsApp, SMS…).
 - **Son** : iOS ne débloque l'audio que sur un geste de l'utilisateur, d'où l'écoute de `touchend` et de `click`. Le build cible ces navigateurs (`vite.config.ts`).
 
+### Cartes personnalisées
+
+Le bouton **🎨 Mes cartes** (accueil, salon et en partie) permet à chaque joueur de choisir une image par valeur : As, 2 à 10, Valet, Dame, Roi noir, Roi rouge. Il y a aussi deux emplacements en plus : un dos et une face par défaut. Les valeurs restent écrites dans les coins, sur une pastille lisible.
+
+- **Import groupé** : les fichiers sont rangés d'après leur nom (`dos`, `face`, `as`, `2`…`10`, `valet`, `dame`, `roi-noir`, `roi-rouge`, ou `roi` pour les deux rois).
+- **Traitement** : les images sont recadrées au format carte 5:7 et réduites à 400×560.
+- **Stockage** : elles sont conservées dans l'IndexedDB du navigateur (`src/client/cardTheme.ts`).
+- **Confidentialité** : tout reste local. Rien n'est envoyé au serveur ni aux autres joueurs. La classe `k-…` n'est posée que sur les cartes déjà visibles et le dos est le même pour toutes, donc aucune information cachée n'apparaît dans le DOM.
+
 ### Chat
 
 Il est disponible dès le salon et pendant toute la partie, dans le panneau de droite (journal + chat). Côté serveur, le texte est nettoyé (caractères de contrôle, 200 caractères maximum) et un délai minimal sépare deux messages. Les 40 derniers messages sont rejoués à l'arrivée d'un joueur. Côté client, l'affichage passe exclusivement par `textContent`, ce qui rend toute injection HTML impossible.

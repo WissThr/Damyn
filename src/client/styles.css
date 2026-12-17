@@ -71,7 +71,7 @@ button.small { padding: .3rem .7rem; font-size: .85rem; }
 .room-code { font-family: ui-monospace, Consolas, monospace; font-size: 3rem; letter-spacing: .3em; text-align: center; color: var(--gold); }
 .players { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
 .players li { background: #ffffff12; border-radius: 8px; padding: .45rem .7rem; }
-.row-buttons { display: flex; justify-content: space-between; }
+.row-buttons { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
 
 /* ---------- Cartes ---------- */
 .card {
@@ -262,6 +262,27 @@ button.slot.clickable .card { transition: transform .12s, box-shadow .12s; box-s
   .card.flip-in, .slot.peek .card, .timer.urgent { animation: none; }
 }
 
+/* ---------- Cartes personnalisées ---------- */
+.cards-modal { max-width: 720px; }
+.cards-modal .hint { font-size: .88rem; color: #555; margin: .4rem 0 .8rem; }
+.cards-modal code { background: #0001; padding: 0 .25rem; border-radius: 4px; }
+.theme-grid {
+  --card-w: 64px; --card-h: 90px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: .8rem .5rem;
+  background: radial-gradient(ellipse at center, #1a7a4c, #0b4d2f); border-radius: 12px; padding: .9rem .6rem;
+}
+.theme-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+button.theme-pick { padding: 0; border: none; background: none; min-height: 0; border-radius: 8px; }
+button.theme-pick .card { box-shadow: 0 3px 8px #0006; }
+.theme-tile.custom button.theme-pick .card { box-shadow: 0 0 0 2px var(--gold), 0 3px 8px #0006; }
+.theme-name { color: #fff; font-size: .75rem; font-weight: 600; text-align: center; }
+button.theme-remove {
+  position: absolute; top: -8px; right: 2px; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%;
+  background: #e5484d; color: #fff; border: 2px solid #fff; font-size: .7rem; line-height: 1;
+}
+.cards-modal .confirm-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-top: .6rem; }
+.cards-modal .confirm-actions button:not(.primary) { color: #1d1d1d; border-color: #0003; background: #0000000d; }
+
 /* ================================================================== */
 /* Mobile : téléphones en portrait (≤ 820 px) et en paysage (≤ 500 px de haut) */
 /* ================================================================== */
@@ -345,6 +366,8 @@ button.slot.clickable .card { transition: transform .12s, box-shadow .12s; box-s
   .modal { padding: .7rem; }
   .modal-body { padding: 1.1rem 1.2rem; }
   .confirm-actions button { min-width: 0; flex: 1 1 140px; }
+  .theme-grid { --card-w: 54px; --card-h: 76px; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: .7rem .3rem; padding: .7rem .4rem; }
+  .cards-modal h2 { font-size: 1.25rem; }
   .banner { font-size: 1.05rem; padding: .6rem 1rem; }
   .ring span { font-size: 1.2rem; }
   #toast { bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 90vw; text-align: center; }

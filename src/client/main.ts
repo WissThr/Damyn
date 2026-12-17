@@ -14,9 +14,10 @@ import {
 } from "../shared/protocol";
 import { installAntiInspect } from "./antiInspect";
 import { AudioEngine } from "./audio";
+import { CardTheme, THEME_SLOTS, type ThemeKey } from "./cardTheme";
 import { FxPlayer, locKey } from "./fx";
 import { GameConnection } from "./net";
-import { card, cardBack, esc } from "./ui/html";
+import { card, cardBack, cardFace, esc } from "./ui/html";
 import { RULES_HTML } from "./ui/rules";
 import { SidePanel } from "./ui/side";
 
@@ -45,6 +46,11 @@ class App {
   private error = "";
   private online = false;
   private showRules = false;
+  /** Fenêtre de personnalisation des cartes ouverte. */
+  private showCards = false;
+  private readonly theme = new CardTheme();
+  /** Sélecteur de fichier unique, hors de l'écran re-rendu (sinon il serait détruit pendant le choix). */
+  private readonly cardInput = document.createElement("input");
   /** Fenêtre de confirmation de fermeture ouverte. */
   private confirmClose = false;
   private memoSel: number[] = [];
@@ -75,10 +81,73 @@ class App {
       if (e.key === "Escape" && this.confirmClose) {
         this.confirmClose = false;
         this.render();
+      } else if (e.key === "Escape" && this.showCards) {
+        this.showCards = false;
+        this.render();
       }
     });
+    this.cardInput.type = "file";
+    this.cardInput.accept = "image/png,image/jpeg,image/webp,image/gif";
+    this.cardInput.hidden = true;
+    this.cardInput.addEventListener("change", () => void this.onCardFiles());
+    document.body.appendChild(this.cardInput);
+    this.theme.onChange(() => this.render());
+    void this.theme.load();
     setInterval(() => this.updateTimer(), 200);
     this.render();
+  }
+
+  /* ------------------------- cartes personnalisées ------------------------- */
+
+  private pickCardImage(key: ThemeKey | null): void {
+    this.cardInput.dataset.key = key ?? "";
+    this.cardInput.multiple = key === null;
+    this.cardInput.value = "";
+    this.cardInput.click();
+  }
+
+  private async onCardFiles(): Promise<void> {
+    const files = [...(this.cardInput.files ?? [])];
+    const key = this.cardInput.dataset.key as ThemeKey | "";
+    this.cardInput.value = "";
+    if (files.length === 0) return;
+    try {
+      if (key) {
+        await this.theme.set(key, files[0]!);
+        this.toast("Carte mise à jour !");
+        return;
+      }
+      const r = await this.theme.importMany(files);
+      const parts = [`${r.done} image${r.done > 1 ? "s" : ""} importée${r.done > 1 ? "s" : ""}`];
+      if (r.unknown.length) parts.push(`nom non reconnu : ${r.unknown.join(", ")}`);
+      if (r.failed.length) parts.push(`illisible : ${r.failed.join(", ")}`);
+      this.toast(parts.join(" — "));
+    } catch (err) {
+      this.toast(err instanceof Error ? err.message : "Image impossible à importer.");
+    }
+  }
+
+  private renderCardsModal(): string {
+    const tiles = THEME_SLOTS.map((slot) => {
+      const preview = slot.sample ? cardFace(slot.sample) : cardBack();
+      const has = this.theme.has(slot.key);
+      return `<div class="theme-tile ${has ? "custom" : ""}">
+  <button type="button" class="theme-pick" data-action="card-pick" data-key="${slot.key}" aria-label="Changer l'image : ${esc(slot.label)}">${preview}</button>
+  <span class="theme-name">${esc(slot.label)}</span>
+  ${has ? `<button type="button" class="ghost small theme-remove" data-action="card-remove" data-key="${slot.key}" aria-label="Retirer l'image : ${esc(slot.label)}">✕</button>` : ""}
+</div>`;
+    }).join("");
+    return `<div class="modal" data-action="cards"><div class="modal-body cards-modal" role="dialog" aria-modal="true" aria-labelledby="cards-title">
+  <h2 id="cards-title">🎨 Personnaliser les cartes</h2>
+  <p class="hint">Touchez une carte pour choisir son image (PNG, JPG ou WebP, idéalement au format 5:7, par ex. 500×700). Les valeurs restent écrites dans les coins. Les images restent <b>sur cet appareil</b> : les autres joueurs voient leurs propres cartes.</p>
+  <div class="theme-grid">${tiles}</div>
+  <p class="hint">Import groupé : sélectionnez plusieurs fichiers nommés <code>dos</code>, <code>face</code>, <code>as</code>, <code>2</code>…<code>10</code>, <code>valet</code>, <code>dame</code>, <code>roi-noir</code>, <code>roi-rouge</code> (ou <code>roi</code> pour les deux).</p>
+  <div class="confirm-actions">
+    <button type="button" data-action="card-import">📂 Importer plusieurs fichiers</button>
+    ${this.theme.count ? `<button type="button" class="ghost" data-action="card-reset">Tout réinitialiser</button>` : ""}
+    <button type="button" class="primary" data-action="cards">Terminé</button>
+  </div>
+</div></div>`;
   }
 
   /* ------------------------------ réseau ------------------------------ */
@@ -204,6 +273,22 @@ class App {
         if (el.classList.contains("modal") && (e.target as HTMLElement).closest(".modal-body")) return;
         this.showRules = !this.showRules;
         return this.render();
+      case "cards":
+        if (el.classList.contains("modal") && target.closest(".modal-body")) return;
+        this.showCards = !this.showCards;
+        return this.render();
+      case "card-pick":
+        return this.pickCardImage((el.dataset.key as ThemeKey | undefined) ?? null);
+      case "card-import":
+        return this.pickCardImage(null);
+      case "card-remove": {
+        const key = el.dataset.key as ThemeKey | undefined;
+        if (key) void this.theme.remove(key);
+        return;
+      }
+      case "card-reset":
+        void this.theme.clear().then(() => this.toast("Cartes d'origine rétablies."));
+        return;
       case "create":
         this.createAttempts = 0;
         return this.connect(randomCode(), true);
@@ -342,7 +427,23 @@ class App {
 
   /* ------------------------------ rendu ------------------------------ */
 
+  /** Classement final ; reconstruit par score si le serveur (ancienne version) ne l'envoie pas. */
+  private rankingOf(v: GameView): string[] {
+    if (Array.isArray(v.ranking) && v.ranking.length > 0) return v.ranking;
+    return [...v.players].sort((a, b) => (a.score ?? 0) - (b.score ?? 0)).map((p) => p.id);
+  }
+
   private render(): void {
+    try {
+      this.renderUnsafe();
+    } catch (err) {
+      // Une erreur d'affichage ne doit jamais figer la partie : on la signale et on garde l'écran précédent.
+      console.error("[damyn] render", err);
+      this.toast("Erreur d'affichage — rechargez la page si le problème persiste.");
+    }
+  }
+
+  private renderUnsafe(): void {
     const v = this.view;
     let html: string;
     if (!this.conn) html = this.renderHome();
@@ -355,6 +456,7 @@ class App {
     // La fenêtre se referme d'elle-même si la fermeture n'est plus possible (timeout, déconnexion…).
     if (this.confirmClose && !(v && this.canClose(v))) this.confirmClose = false;
     if (this.confirmClose) html += this.renderCloseConfirm();
+    if (this.showCards) html += this.renderCardsModal();
     this.nextFaces = new Set();
     this.screen.innerHTML = html;
     this.prevFaces = this.nextFaces;
@@ -427,7 +529,7 @@ class App {
       <button data-action="join">Rejoindre</button>
     </div>
     ${this.error ? `<p class="error">${esc(this.error)}</p>` : ""}
-    <button class="ghost" data-action="rules">📖 Règles du jeu</button>
+    <div class="row-buttons"><button class="ghost" data-action="rules">📖 Règles du jeu</button><button class="ghost" data-action="cards">🎨 Mes cartes</button></div>
   </div>
 </main>`;
   }
@@ -458,7 +560,7 @@ class App {
            ${v.players.length < 2 ? '<p class="muted">En attente d\'au moins 2 joueurs…</p>' : ""}`
         : `<p class="muted">En attente du lancement par l'hôte…</p>`
     }
-    <div class="row-buttons"><button class="ghost" data-action="rules">📖 Règles</button><button class="ghost" data-action="leave">Quitter</button></div>
+    <div class="row-buttons"><button class="ghost" data-action="rules">📖 Règles</button><button class="ghost" data-action="cards">🎨 Cartes</button><button class="ghost" data-action="leave">Quitter</button></div>
   </div>
 </main>`;
   }
@@ -587,7 +689,7 @@ class App {
 
     const over =
       v.phase === "over"
-        ? `<div class="scoreboard"><h2>Résultats</h2><ol>${v.ranking
+        ? `<div class="scoreboard"><h2>Résultats</h2><ol>${this.rankingOf(v)
             .map((id) => v.players.find((p) => p.id === id))
             .filter((p): p is PlayerView => !!p)
             .map((p) => {
@@ -610,6 +712,7 @@ class App {
     <span id="timer" class="timer"></span>
     <span class="net ${this.online ? "on" : "off"}" title="${this.online ? "en ligne" : "reconnexion…"}">●<span class="lbl">${this.online ? " en ligne" : " reconnexion…"}</span></span>
     <button class="ghost small" data-action="rules" aria-label="Règles">📖<span class="lbl"> Règles</span></button>
+    <button class="ghost small" data-action="cards" aria-label="Mes cartes">🎨<span class="lbl"> Cartes</span></button>
     <button class="ghost small" data-action="leave" aria-label="Quitter">✕<span class="lbl"> Quitter</span></button>
   </header>
   <section class="opponents">${opponents}</section>
