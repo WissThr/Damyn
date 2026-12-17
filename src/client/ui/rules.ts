@@ -2,7 +2,7 @@ export const RULES_HTML = `
 <h2>Règles de Damyn</h2>
 <p><b>But :</b> finir avec le <b>plus petit total</b> de points dans son jeu.</p>
 <h3>Valeurs</h3>
-<p>As = 1 · 2 à 10 = valeur faciale · Valet = 11 · Dame = 12 · Roi noir (♠ ♣) = 13 · <b>Roi rouge (♥ ♦) = 0</b>.</p>
+<p>As = 1 · 2 à 10 = valeur faciale · Valet = 11 · Dame = 12 · <b>Roi noir (♠ ♣) = 13</b> · <b style="color: red">Roi rouge (♥ ♦) = 0</b>.</p>
 <h3>Mise en place</h3>
 <p>Chacun reçoit 4 cartes face cachée et peut en <b>mémoriser 2</b> pendant quelques secondes. Ensuite, vos cartes restent cachées… même pour vous !</p>
 <h3>À votre tour</h3>
