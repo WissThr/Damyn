@@ -11,6 +11,6 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DamynServer"] }],
   "vars": {
     // Liste d'origines autorisées séparées par des virgules ("*" = toutes). Ex: "https://damyn.vercel.app"
-    "ALLOWED_ORIGINS": "https://damyn.vercel.app",
+    "ALLOWED_ORIGINS": "https://damyn.vercel.app,https://damyn.wissamthr.fr/",
   },
 }
