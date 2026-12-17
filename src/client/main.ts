@@ -1,6 +1,7 @@
 import "./styles.css";
 import { EFFECT_LABELS, cardLabel } from "../shared/cards";
 import {
+  CLOSER_MAX_SCORE,
   MAX_NAME_LENGTH,
   MEMORIZE_COUNT,
   ROOM_CODE_REGEX,
@@ -40,6 +41,8 @@ class App {
   private error = "";
   private online = false;
   private showRules = false;
+  /** Fenêtre de confirmation de fermeture ouverte. */
+  private confirmClose = false;
   private memoSel: number[] = [];
   private pairMode = false;
   private eightSel: SlotRef[] = [];
@@ -63,6 +66,12 @@ class App {
     root.addEventListener("change", (e) => this.onChange(e));
     root.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.target as HTMLElement).id === "code") this.join();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this.confirmClose) {
+        this.confirmClose = false;
+        this.render();
+      }
     });
     setInterval(() => this.updateTimer(), 200);
     this.render();
@@ -200,8 +209,18 @@ class App {
       case "discard":
         return this.send({ t: "discard" });
       case "close":
-        if (confirm("Annoncer la fermeture ? Votre jeu sera verrouillé.")) this.send({ t: "close" });
-        return;
+        this.audio.play("click");
+        this.confirmClose = true;
+        return this.render();
+      case "close-confirm":
+        this.confirmClose = false;
+        this.send({ t: "close" });
+        return this.render();
+      case "close-cancel":
+        // Un clic dans la fenêtre elle-même (hors boutons) ne la ferme pas.
+        if (el.classList.contains("modal") && (e.target as HTMLElement).closest(".modal-body")) return;
+        this.confirmClose = false;
+        return this.render();
       case "toggle-music":
         this.audio.toggleMusic();
         return this.renderAudioControls();
@@ -303,12 +322,39 @@ class App {
     if (this.showRules) {
       html += `<div class="modal" data-action="rules"><div class="modal-body">${RULES_HTML}<button class="primary" data-action="rules">Compris !</button></div></div>`;
     }
+    // La fenêtre se referme d'elle-même si la fermeture n'est plus possible (timeout, déconnexion…).
+    if (this.confirmClose && !(v && this.canClose(v))) this.confirmClose = false;
+    if (this.confirmClose) html += this.renderCloseConfirm();
     this.nextFaces = new Set();
     this.screen.innerHTML = html;
     this.prevFaces = this.nextFaces;
     this.side.show(!!this.conn && !!v);
     this.updateTimer();
     this.fx.kick(); // le nouvel état est en place : on peut animer vers les destinations
+    if (this.confirmClose) this.screen.querySelector<HTMLElement>(".confirm-cancel")?.focus();
+  }
+
+  private canClose(v: GameView): boolean {
+    return v.phase === "turn" && v.activePlayerId === v.you && v.turnStep === "choose" && !v.pendingEffect;
+  }
+
+  private renderCloseConfirm(): string {
+    return `
+<div class="modal" data-action="close-cancel" role="dialog" aria-modal="true" aria-labelledby="close-title">
+  <div class="modal-body game-confirm">
+    <div class="confirm-icon">🔒</div>
+    <h2 id="close-title">Annoncer la fermeture ?</h2>
+    <ul class="confirm-points">
+      <li>Votre tour se termine et <b>votre jeu est verrouillé</b> : plus d'échange, de paire ni d'effet sur vos cartes.</li>
+      <li>Chaque autre joueur joue <b>un dernier tour</b>, puis les scores sont révélés.</li>
+    </ul>
+    <p class="confirm-warning">⚠️ Si vous avez <b>plus de ${CLOSER_MAX_SCORE} points</b> à la fin, vous perdez d'office et finissez <b>dernier</b>.</p>
+    <div class="confirm-actions">
+      <button class="ghost confirm-cancel" data-action="close-cancel">Continuer à jouer</button>
+      <button class="danger" data-action="close-confirm">🔒 Fermer mon jeu</button>
+    </div>
+  </div>
+</div>`;
   }
 
   private nextFaces = new Set<string>();
@@ -498,9 +544,16 @@ class App {
 
     const over =
       v.phase === "over"
-        ? `<div class="scoreboard"><h2>Résultats</h2><ol>${[...v.players]
-            .sort((a, b) => (a.score ?? 0) - (b.score ?? 0))
-            .map((p) => `<li class="${v.winners.includes(p.id) ? "win" : ""}">${v.winners.includes(p.id) ? "🏆 " : ""}${esc(p.name)} — <b>${p.score ?? 0}</b> pts</li>`)
+        ? `<div class="scoreboard"><h2>Résultats</h2><ol>${v.ranking
+            .map((id) => v.players.find((p) => p.id === id))
+            .filter((p): p is PlayerView => !!p)
+            .map((p) => {
+              const penalized = v.closerPenalized && p.id === v.closerId;
+              const win = v.winners.includes(p.id);
+              return `<li class="${win ? "win" : ""} ${penalized ? "penalized" : ""}">${win ? "🏆 " : ""}${esc(p.name)} — <b>${p.score ?? 0}</b> pts${
+                penalized ? ` <span class="penalty">🔒 a fermé avec plus de ${CLOSER_MAX_SCORE} pts : perdu d'office</span>` : ""
+              }</li>`;
+            })
             .join("")}</ol>${
             v.hostId === v.you ? `<button class="primary" data-action="restart">Rejouer</button>` : `<p class="muted">L'hôte peut relancer une partie.</p>`
           }<button class="ghost" data-action="leave">Quitter</button></div>`

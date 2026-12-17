@@ -49,6 +49,8 @@ export class Game {
   pendingEffect: PendingEffect | null = null;
   closerId: string | null = null;
   winners: string[] = [];
+  ranking: string[] = [];
+  closerPenalized = false;
   state: GameState;
 
   chatHistory: ChatMessage[] = [];
@@ -294,6 +296,8 @@ export class Game {
     this.pendingEffect = null;
     this.closerId = null;
     this.winners = [];
+    this.ranking = [];
+    this.closerPenalized = false;
     this.outbox = this.outbox.filter((o) => o.k !== "fx");
     this.transitionTo(new LobbyState());
   }

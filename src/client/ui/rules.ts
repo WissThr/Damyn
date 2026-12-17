@@ -26,4 +26,5 @@ export const RULES_HTML = `
 <p>Un jeu fermé ne peut plus être modifié (ni pioche forcée, ni échange).</p>
 <h3>Fin</h3>
 <p>Après le dernier tour de chacun, toutes les cartes sont révélées : le total le plus bas gagne.</p>
+<p><b>Attention en fermant :</b> si celui qui a annoncé la fermeture finit avec <b>plus de 5 points</b>, il perd automatiquement et finit <b>dernier</b>, quel que soit le score des autres.</p>
 `;

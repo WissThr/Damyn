@@ -157,11 +157,27 @@ button.slot.clickable .card { transition: transform .12s, box-shadow .12s; box-s
 .scoreboard h2 { margin: 0; color: var(--gold); text-align: center; }
 .scoreboard ol { margin: 0; padding-left: 1.2rem; }
 .scoreboard li.win { color: var(--gold); }
+.scoreboard li.penalized { color: #ffb4a8; }
+.scoreboard .penalty { display: block; font-size: .8rem; }
 
 .modal { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 30; padding: 1rem; }
 .modal-body { background: #fbf8f1; color: #222; border-radius: 16px; padding: 1.4rem 1.8rem; max-width: 640px; max-height: 88vh; overflow-y: auto; }
 .modal-body h2 { margin-top: 0; }
 .modal-body h3 { margin-bottom: .2rem; color: #0f5b3a; }
+
+/* Confirmation de fermeture, au style de la table */
+.modal-body.game-confirm {
+  background: radial-gradient(ellipse at top, #1a6b47 0%, #0d2a1d 75%); color: var(--ink);
+  border: 2px solid var(--gold); max-width: 460px; text-align: center; box-shadow: 0 30px 80px #000c;
+  animation: popIn .22s cubic-bezier(.3,1.4,.5,1);
+}
+.game-confirm h2 { color: var(--gold); font-family: Georgia, serif; margin: .2rem 0 .8rem; }
+.confirm-icon { font-size: 2.6rem; filter: drop-shadow(0 4px 8px #0008); }
+.confirm-points { text-align: left; margin: 0 0 .9rem; padding-left: 1.2rem; display: grid; gap: .4rem; color: #e3ece5; }
+.confirm-warning { background: #9b2c2c55; border: 1px solid #ff8a7a88; border-radius: 10px; padding: .6rem .8rem; margin: 0 0 1.1rem; }
+.confirm-actions { display: flex; gap: .7rem; justify-content: center; flex-wrap: wrap; }
+.confirm-actions button { min-width: 160px; }
+@keyframes popIn { from { opacity: 0; transform: scale(.85); } }
 
 #toast {
   position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 140%); background: #1d1d1d; color: #fff;

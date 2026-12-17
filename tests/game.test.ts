@@ -5,6 +5,7 @@ import { DeckFactory } from "../src/server/domain/factories";
 import { Game } from "../src/server/domain/Game";
 import type { Card, Rng } from "../src/server/domain/types";
 import { ViewProjector } from "../src/server/domain/ViewProjector";
+import { computeResult } from "../src/server/domain/states/GameOverState";
 
 function seeded(seed = 42): Rng {
   let s = seed >>> 0;
@@ -218,7 +219,9 @@ describe("Fermeture et fin de partie", () => {
     expect(g.state.phase).toBe("over");
     const v = ViewProjector.project(g, closer);
     expect(v.players.every((p) => typeof p.score === "number")).toBe(true);
-    const min = Math.min(...g.players.map((p) => p.score()));
+    expect(v.ranking).toHaveLength(3);
+    const contenders = g.players.filter((p) => !(v.closerPenalized && p.id === closer));
+    const min = Math.min(...contenders.map((p) => p.score()));
     expect(v.winners.every((w) => g.player(w).score() === min)).toBe(true);
   });
   it("jeu fermé verrouillé : pas de paire, pas ciblable par l'As", () => {
@@ -299,5 +302,74 @@ describe("Effets visuels, révélation de paire ratée, chat", () => {
     g.execute(ids[0]!, cmd({ t: "chat", text: "ok" }));
     expect(g.chatHistory).toHaveLength(2);
     expect(() => g.execute(ids[1]!, cmd({ t: "chat", text: "   " }))).toThrow(/vide/);
+  });
+});
+
+describe("Règle du fermeur (> 5 points = perdu d'office)", () => {
+  /** Donne au joueur exactement les cartes indiquées. */
+  const hand = (g: Game, id: string, ranks: Card["rank"][]) => {
+    g.player(id).slots = ranks.map((r) => card(r, "S"));
+  };
+
+  /** Le joueur actif ferme, chaque autre joueur pioche puis défausse, et la partie se termine. */
+  function closeAndFinish(g: Game) {
+    const closer = g.turn!.playerId;
+    g.execute(closer, cmd({ t: "close" }));
+    while (g.state.phase === "final") {
+      const id = g.turn!.playerId;
+      g.pile.push(card(5, "H"));
+      g.execute(id, cmd({ t: "draw", source: "pile" }));
+      g.execute(id, cmd({ t: "discard" }));
+    }
+    return closer;
+  }
+
+  it("le fermeur avec 6 points finit dernier même avec le plus petit score", () => {
+    const { g } = toFirstTurn(3);
+    const closer = g.turn!.playerId;
+    const [o1, o2] = g.players.filter((p) => p.id !== closer);
+    hand(g, closer, [3, 3]); // 6 pts
+    hand(g, o1!.id, [10, 9]); // 19 pts
+    hand(g, o2!.id, [7, 4]); // 11 pts
+    closeAndFinish(g);
+    expect(g.state.phase).toBe("over");
+    expect(g.closerPenalized).toBe(true);
+    expect(g.ranking).toEqual([o2!.id, o1!.id, closer]);
+    expect(g.winners).toEqual([o2!.id]);
+  });
+
+  it("le fermeur avec exactement 5 points n'est pas pénalisé", () => {
+    const { g } = toFirstTurn(2);
+    const closer = g.turn!.playerId;
+    const other = g.players.find((p) => p.id !== closer)!;
+    hand(g, closer, [4, 1]); // 5 pts
+    hand(g, other.id, [10, 10]);
+    closeAndFinish(g);
+    expect(g.closerPenalized).toBe(false);
+    expect(g.winners).toEqual([closer]);
+    expect(g.ranking[0]).toBe(closer);
+  });
+
+  it("le roi rouge compte 0 pour le seuil", () => {
+    const { g } = toFirstTurn(2);
+    const closer = g.turn!.playerId;
+    const other = g.players.find((p) => p.id !== closer)!;
+    g.player(closer).slots = [card(13, "H"), card(5, "S")]; // 0 + 5 = 5
+    hand(g, other.id, [2]);
+    const r = computeResult(g.players, closer);
+    expect(r.closerPenalized).toBe(false);
+    expect(r.winners).toEqual([other.id]); // 2 < 5 : l'autre gagne normalement
+  });
+
+  it("égalité entre adversaires quand le fermeur est pénalisé", () => {
+    const { g } = toFirstTurn(3);
+    const closer = g.turn!.playerId;
+    const [o1, o2] = g.players.filter((p) => p.id !== closer);
+    hand(g, closer, [13]); // roi noir : 13 pts
+    hand(g, o1!.id, [8]);
+    hand(g, o2!.id, [8]);
+    const r = computeResult(g.players, closer);
+    expect(r.winners.sort()).toEqual([o1!.id, o2!.id].sort());
+    expect(r.ranking.at(-1)).toBe(closer);
   });
 });

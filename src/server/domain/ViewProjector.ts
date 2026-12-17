@@ -86,6 +86,8 @@ export class ViewProjector {
       deadline,
       closerId: g.closerId,
       winners: g.winners,
+      ranking: g.ranking,
+      closerPenalized: g.closerPenalized,
       serverNow: now,
     };
   }

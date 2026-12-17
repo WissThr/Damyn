@@ -13,6 +13,8 @@ export const MEMORIZE_COUNT = 2;
 export const CHAT_MAX_LENGTH = 200;
 /** Durée pendant laquelle une carte d'une paire ratée reste face visible. */
 export const PAIR_FAIL_REVEAL_MS = 2000;
+/** Score maximal autorisé pour celui qui ferme : au-dessus, il perd automatiquement et finit dernier. */
+export const CLOSER_MAX_SCORE = 5;
 
 export interface Settings {
   readonly visibleTps: number; // secondes de mémorisation
@@ -107,6 +109,10 @@ export interface GameView {
   readonly deadline: number | null; // epoch ms (horloge serveur)
   readonly closerId: string | null;
   readonly winners: readonly string[];
+  /** Classement final (ids, du 1er au dernier) ; vide avant la fin de partie. */
+  readonly ranking: readonly string[];
+  /** true si le joueur qui a fermé avait plus de CLOSER_MAX_SCORE points (perdu d'office). */
+  readonly closerPenalized: boolean;
   readonly serverNow: number;
 }
 

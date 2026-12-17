@@ -208,7 +208,11 @@ export class DamynServer extends Server<Env> {
 }
 
 function originAllowed(req: Request, env: Env): boolean {
-  const allowed = (env.ALLOWED_ORIGINS ?? "*").split(",").map((s) => s.trim()).filter(Boolean);
+  // Une origine n'a jamais de "/" final : on le retire pour tolérer "https://exemple.fr/" dans la config.
+  const allowed = (env.ALLOWED_ORIGINS ?? "*")
+    .split(",")
+    .map((s) => s.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
   if (allowed.includes("*")) return true;
   const origin = req.headers.get("Origin");
   return origin !== null && allowed.includes(origin);

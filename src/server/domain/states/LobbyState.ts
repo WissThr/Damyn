@@ -31,6 +31,8 @@ export class LobbyState extends GameState {
     g.reveals = [];
     g.closerId = null;
     g.winners = [];
+    g.ranking = [];
+    g.closerPenalized = false;
     g.log("La partie commence ! Choisissez 2 cartes à mémoriser.", "good");
     g.transitionTo(new MemorizePhaseState());
   }
