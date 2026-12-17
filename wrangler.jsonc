@@ -1,0 +1,16 @@
+{
+  // Backend temps réel : PartyServer sur Cloudflare Workers + Durable Objects.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "damyn",
+  "main": "src/server/index.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "Damyn", "class_name": "DamynServer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DamynServer"] }],
+  "vars": {
+    // Liste d'origines autorisées séparées par des virgules ("*" = toutes). Ex: "https://damyn.vercel.app"
+    "ALLOWED_ORIGINS": "*"
+  }
+}
