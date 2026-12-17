@@ -115,6 +115,17 @@ Le client mémorise la position de départ avant de rendre le nouvel état. Il f
 
 Les sons et la musique (un lounge jazz génératif : pad, basse, balais, mélodie pentatonique avec écho) sont **synthétisés** avec la Web Audio API, sans aucun fichier audio. Ils démarrent au premier clic, à cause de la politique d'autoplay des navigateurs. Les boutons 🎵 / 🔊 en bas à gauche les coupent, et ce choix est mémorisé. Si la file d'animations prend du retard, elle accélère pour rattraper le jeu ; `prefers-reduced-motion` est respecté.
 
+### Mobile
+
+L'interface s'adapte aux téléphones et tablettes, sur Safari iOS 14+, Chrome et Samsung Internet sur Android, et Firefox mobile :
+
+- **Portrait** : barre du haut collante (code, minuteur, réseau). Les adversaires sont dans un bandeau qui défile horizontalement, les cartes sont dimensionnées selon la largeur de l'écran et les boutons d'action font au moins 44 px.
+- **Paysage** : plateau à gauche, mon jeu à droite, le tout sur un seul écran.
+- **Journal et chat** : ils sont rangés dans un tiroir (bouton 💬, avec un badge pour les messages non lus) qui se ferme d'un toucher à côté.
+- **Tactile** : pas d'effet de survol bloqué, pas de délai ni de zoom au double-tap, pas de zoom iOS en touchant un champ de saisie, prise en compte des encoches (`safe-area`) et hauteur `100dvh` (barre d'adresse mobile).
+- **Invitation** : sur mobile, le bouton d'invitation ouvre la feuille de partage du téléphone (WhatsApp, SMS…).
+- **Son** : iOS ne débloque l'audio que sur un geste de l'utilisateur, d'où l'écoute de `touchend` et de `click`. Le build cible ces navigateurs (`vite.config.ts`).
+
 ### Chat
 
 Il est disponible dès le salon et pendant toute la partie, dans le panneau de droite (journal + chat). Côté serveur, le texte est nettoyé (caractères de contrôle, 200 caractères maximum) et un délai minimal sépare deux messages. Les 40 derniers messages sont rejoués à l'arrivée d'un joueur. Côté client, l'affichage passe exclusivement par `textContent`, ce qui rend toute injection HTML impossible.

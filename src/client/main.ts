@@ -36,6 +36,10 @@ class App {
   /** Emplacements dont la face était déjà visible au rendu précédent (pour n'animer que les nouveaux retournements). */
   private prevFaces = new Set<string>();
   private lastTickSecond = -1;
+  /** Mobile : journal/chat repliés dans un tiroir. */
+  private readonly mobile = window.matchMedia("(max-width: 820px), (max-height: 500px)");
+  private chatOpen = false;
+  private unread = 0;
   private name = localStorage.getItem(NAME_KEY) ?? "";
   private codeInput = new URLSearchParams(location.search).get("code")?.toUpperCase().slice(0, 4) ?? "";
   private error = "";
@@ -116,7 +120,13 @@ class App {
       case "chat": {
         const mine = m.message.from === this.view?.you;
         this.side.addChat(m.message, mine);
-        if (!mine && !m.history) this.audio.play("chat");
+        if (!mine && !m.history) {
+          this.audio.play("chat");
+          if (this.mobile.matches && !this.chatOpen) {
+            this.unread++;
+            this.renderAudioControls();
+          }
+        }
         return;
       }
       case "rejected":
@@ -179,7 +189,13 @@ class App {
   }
 
   private onClick(e: Event): void {
-    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action]");
+    // Mobile : toucher en dehors du tiroir de chat le referme.
+    const target = e.target as HTMLElement;
+    if (this.chatOpen && !target.closest("#side") && !target.closest("#audio-ctl")) {
+      this.setChatOpen(false);
+      return;
+    }
+    const el = target.closest<HTMLElement>("[data-action]");
     if (!el || el.hasAttribute("disabled")) return;
     const v = this.view;
     const a = el.dataset.action;
@@ -195,9 +211,23 @@ class App {
         return this.join();
       case "leave":
         return this.leave();
-      case "copy":
-        void navigator.clipboard?.writeText(`${location.origin}${location.pathname}?code=${v?.roomCode ?? ""}`);
-        return this.toast("Lien copié !");
+      case "copy": {
+        const url = `${location.origin}${location.pathname}?code=${v?.roomCode ?? ""}`;
+        // Mobile : feuille de partage native (WhatsApp, SMS…) ; sinon copie dans le presse-papiers.
+        if (navigator.share && this.mobile.matches) {
+          void navigator.share({ title: "Damyn", text: `Rejoins ma partie de Damyn (code ${v?.roomCode ?? ""})`, url }).catch(() => undefined);
+          return;
+        }
+        void navigator.clipboard?.writeText(url).then(
+          () => this.toast("Lien copié !"),
+          () => this.toast(`Code : ${v?.roomCode ?? ""}`),
+        );
+        if (!navigator.clipboard) this.toast(`Code : ${v?.roomCode ?? ""}`);
+        return;
+      }
+      case "toggle-chat":
+        this.setChatOpen(!this.chatOpen);
+        return;
       case "start":
         return this.send({ t: "start" });
       case "restart":
@@ -329,6 +359,8 @@ class App {
     this.screen.innerHTML = html;
     this.prevFaces = this.nextFaces;
     this.side.show(!!this.conn && !!v);
+    if (!this.conn || !v) this.setChatOpen(false, false);
+    this.root.classList.toggle("in-room", !!this.conn && !!v);
     this.updateTimer();
     this.fx.kick(); // le nouvel état est en place : on peut animer vers les destinations
     if (this.confirmClose) this.screen.querySelector<HTMLElement>(".confirm-cancel")?.focus();
@@ -359,12 +391,23 @@ class App {
 
   private nextFaces = new Set<string>();
 
+  private setChatOpen(open: boolean, rerender = true): void {
+    if (this.chatOpen === open) return;
+    this.chatOpen = open;
+    if (open) this.unread = 0;
+    this.side.setOpen(open);
+    this.root.classList.toggle("chat-open", open);
+    if (rerender) this.renderAudioControls();
+  }
+
   private renderAudioControls(): void {
     const ctl = this.root.querySelector("#audio-ctl");
     if (!ctl) return;
+    const badge = this.unread > 0 ? `<span class="unread">${Math.min(this.unread, 99)}</span>` : "";
     ctl.innerHTML = `
-      <button class="ghost small ${this.audio.musicOn ? "on" : "off"}" data-action="toggle-music" title="Musique d'ambiance">${this.audio.musicOn ? "🎵" : "🎵̸"} Musique</button>
-      <button class="ghost small ${this.audio.sfxOn ? "on" : "off"}" data-action="toggle-sfx" title="Bruitages">${this.audio.sfxOn ? "🔊" : "🔇"} Sons</button>`;
+      <button class="ghost small dock-chat ${this.chatOpen ? "on" : ""}" data-action="toggle-chat" aria-label="Journal et chat">💬<span class="lbl"> Chat</span>${badge}</button>
+      <button class="ghost small ${this.audio.musicOn ? "on" : "off"}" data-action="toggle-music" title="Musique d'ambiance" aria-label="Musique d'ambiance">${this.audio.musicOn ? "🎵" : "🎵̸"}<span class="lbl"> Musique</span></button>
+      <button class="ghost small ${this.audio.sfxOn ? "on" : "off"}" data-action="toggle-sfx" title="Bruitages" aria-label="Bruitages">${this.audio.sfxOn ? "🔊" : "🔇"}<span class="lbl"> Sons</span></button>`;
   }
 
   private renderHome(): string {
@@ -563,11 +606,11 @@ class App {
 <div class="board">
   <header class="topbar">
     <span class="brand">Damyn</span>
-    <span class="code">Salon <b>${esc(v.roomCode)}</b></span>
+    <span class="code"><span class="lbl">Salon </span><b>${esc(v.roomCode)}</b></span>
     <span id="timer" class="timer"></span>
-    <span class="net ${this.online ? "on" : "off"}">${this.online ? "● en ligne" : "● reconnexion…"}</span>
-    <button class="ghost small" data-action="rules">Règles</button>
-    <button class="ghost small" data-action="leave">Quitter</button>
+    <span class="net ${this.online ? "on" : "off"}" title="${this.online ? "en ligne" : "reconnexion…"}">●<span class="lbl">${this.online ? " en ligne" : " reconnexion…"}</span></span>
+    <button class="ghost small" data-action="rules" aria-label="Règles">📖<span class="lbl"> Règles</span></button>
+    <button class="ghost small" data-action="leave" aria-label="Quitter">✕<span class="lbl"> Quitter</span></button>
   </header>
   <section class="opponents">${opponents}</section>
   <section class="table">

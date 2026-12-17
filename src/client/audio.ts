@@ -27,8 +27,10 @@ export class AudioEngine {
       this.ensure();
       void this.ctx?.resume();
     };
-    window.addEventListener("pointerdown", unlock);
-    window.addEventListener("keydown", unlock);
+    // iOS Safari ne débloque l'audio que sur certains gestes (touchend/click) : on écoute large.
+    for (const ev of ["pointerdown", "touchend", "click", "keydown"]) {
+      window.addEventListener(ev, unlock, { passive: true });
+    }
     document.addEventListener("visibilitychange", () => {
       if (!this.ctx) return;
       if (document.hidden) void this.ctx.suspend();

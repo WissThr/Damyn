@@ -15,7 +15,9 @@ export class SidePanel {
     this.el = document.createElement("aside");
     this.el.id = "side";
     this.el.hidden = true;
+    this.el.setAttribute("aria-label", "Journal et chat");
     this.el.innerHTML = `
+      <div class="side-head"><span>Journal &amp; chat</span><button type="button" class="ghost small side-close" data-action="toggle-chat" aria-label="Fermer">✕</button></div>
       <h4>Journal</h4>
       <div class="journal" aria-live="polite"></div>
       <h4>Chat</h4>
@@ -38,6 +40,14 @@ export class SidePanel {
 
   show(visible: boolean): void {
     this.el.hidden = !visible;
+  }
+
+  /** Mobile : le panneau devient un tiroir qui s'ouvre par-dessus le plateau. */
+  setOpen(open: boolean): void {
+    this.el.classList.toggle("open", open);
+    if (open) {
+      for (const box of [this.journal, this.msgs]) box.scrollTop = box.scrollHeight;
+    }
   }
 
   clear(): void {
